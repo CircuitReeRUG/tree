@@ -19,4 +19,5 @@ def job_api(job_hash):
     job = store.get_job(job_hash)
     if job is None:
         return jsonify({"error": "unknown job"}), 404
-    return jsonify({"status": job["status"], "output": job["output"]})
+    return jsonify({"status": job["status"], "output": job["output"],
+                    "queue": store.queue_position(job_hash)})

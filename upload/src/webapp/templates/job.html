@@ -11,7 +11,8 @@
     <div class="header">
         <h1>Job: {{ filename }}</h1>
         <p>Submitted by: <strong>{{ username }}</strong></p>
-        <p>Status: <span id="status" class="status-badge {{ status }}">{{ status }}</span></p>
+        <p>Status: <span id="status" class="status-badge {{ status }}">{{ status }}</span>
+            <span id="queue-pos" style="margin-left:8px;color:#888"></span></p>
         <p>Hash: <code>{{ job_hash }}</code></p>
     </div>
 
@@ -34,6 +35,14 @@
                 document.getElementById('status').textContent = data.status;
                 document.getElementById('status').className = 'status-badge ' + data.status;
                 document.getElementById('output').textContent = data.output || 'No output yet...';
+                const pos = document.getElementById('queue-pos');
+                if (data.queue) {
+                    const n = data.queue.ahead, s = data.queue.eta_seconds;
+                    const wait = s < 60 ? 'under a minute' : 'about ' + Math.round(s / 60) + ' min';
+                    pos.textContent = n === 0 ? 'You are next' : n + (n === 1 ? ' job' : ' jobs') + ' ahead of you · ' + wait;
+                } else {
+                    pos.textContent = '';
+                }
                 
                 // Stop polling if job is completed or failed
                 if (data.status === 'completed' || data.status === 'failed') {

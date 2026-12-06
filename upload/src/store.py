@@ -105,6 +105,25 @@ def get_job(job_hash):
     return dict(row) if row else None
 
 
+def queue_position(job_hash):
+    """For a pending job: how many jobs run before it, and a rough wait based
+    on how long recent jobs took. None if the job isn't pending."""
+    with _db() as conn:
+        row = conn.execute("SELECT id FROM jobs WHERE hash = ? AND status = 'pending'", (job_hash,)).fetchone()
+        if row is None:
+            return None
+        ahead = conn.execute(
+            "SELECT COUNT(*) FROM jobs WHERE status = 'running' OR (status = 'pending' AND id < ?)",
+            (row['id'],)).fetchone()[0]
+        avg = conn.execute(
+            """SELECT AVG(finished_at - started_at) FROM (
+                   SELECT finished_at, started_at FROM jobs
+                   WHERE status IN ('completed', 'failed') AND started_at IS NOT NULL
+                   ORDER BY id DESC LIMIT 20)""").fetchone()[0]
+    per_job = avg if avg is not None else JOB_TIMEOUT / 2
+    return {'ahead': ahead, 'eta_seconds': round(ahead * per_job)}
+
+
 def list_jobs(finished_limit=50):
     """Pending and running jobs, plus the most recent finished ones; newest first."""
     with _db() as conn:

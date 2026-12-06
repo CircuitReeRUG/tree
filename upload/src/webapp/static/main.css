@@ -61,6 +61,33 @@ body {
     border-color: #e07e14;
 }
 
+/* Queue indicator, bottom-left (help button is bottom-right) */
+.queue-pill {
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    z-index: 1000;
+    padding: 8px 14px;
+    border-radius: 4px;
+    background: #333;
+    color: #fff;
+    font-family: system-ui, sans-serif;
+    font-size: 14px;
+    text-decoration: none;
+    max-width: calc(100vw - 100px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.queue-pill:hover {
+    background: #555;
+}
+
+.queue-pill.busy {
+    border-left: 4px solid #F6921D;
+}
+
 /* Help Button */
 .help-btn {
     position: fixed;

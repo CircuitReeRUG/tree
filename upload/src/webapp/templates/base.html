@@ -15,12 +15,20 @@
         The tree is asleep right now. You can still submit: your code runs as soon as it wakes up.
     </div>
     {% block content %}{% endblock %}
+    <a id="queue-pill" class="queue-pill" href="/queue" title="Open the queue">Queue: …</a>
     <script>
         (function () {
             var banner = document.getElementById('tree-offline');
+            var pill = document.getElementById('queue-pill');
             function check() {
                 fetch('/api/stream').then(function (r) { return r.json(); })
-                    .then(function (d) { banner.hidden = d.device_online; })
+                    .then(function (d) {
+                        banner.hidden = d.device_online;
+                        var n = d.pending_jobs, text = n === 0 ? 'Queue empty' : 'Queue: ' + n + ' waiting';
+                        if (d.current_user) text += ' · running ' + d.current_user + "'s code";
+                        pill.textContent = text;
+                        pill.classList.toggle('busy', n > 0);
+                    })
                     .catch(function () {});
             }
             check();
