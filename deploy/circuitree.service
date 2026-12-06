@@ -1,8 +1,8 @@
 # Starts the tree on boot. Install once on the Pi:
 #   sudo ln -s /home/pi/tree/deploy/circuitree.service /etc/systemd/system/
 #   sudo systemctl enable --now circuitree
-# The public side (tree.cartof.io) reaches it through flask-debug.service,
-# the autossh reverse tunnel to jungean:6942 -> localhost:5000.
+# The container pulls jobs from https://tree.cartof.io (needs ~/tree/.env with
+# DEVICE_TOKEN); nothing connects in to the Pi.
 [Unit]
 Description=CircuitRee (docker compose)
 Requires=docker.service

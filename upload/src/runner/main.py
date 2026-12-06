@@ -39,6 +39,7 @@ class CappedPrintCollector(PrintCollector):
         self.txt.append(text)
 
 def execute_code(code):
+    """Run user code; returns (output, ok)."""
     byte_code = compile_restricted(code, "<user_code>", "exec")
     allowed_builtins = {**safe_builtins, "enumerate": enumerate, "zip": zip, "map": map,
                         "filter": filter, "sorted": sorted, "reversed": reversed, "sum": sum,
@@ -69,17 +70,16 @@ def execute_code(code):
     try:
         exec(byte_code, restricted_globals)
         result = restricted_globals.get("_print", lambda: "")()
-        return result if result.strip() else "No prints invoked, but ur program executed ok (we hope)"
+        return (result if result.strip() else "No prints invoked, but ur program executed ok (we hope)"), True
     except Exception as e:
         import traceback
         result = restricted_globals.get("_print", lambda: "")()
-        if result.strip():
-            return result + f"\n\nError: {e}\n\nFull traceback:\n{traceback.format_exc()}"
-        return f"Error: {e}\n\nFull traceback:\n{traceback.format_exc()}"
+        error = f"Error: {e}\n\nFull traceback:\n{traceback.format_exc()}"
+        return (result + "\n\n" + error if result.strip() else error), False
     
 def __debug_cli():
     with open(sys.argv[1], "r") as f:
-        print(execute_code(f.read()))
+        print(execute_code(f.read())[0])
 
 if __name__ == "__main__":
     __debug_cli()

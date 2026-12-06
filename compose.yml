@@ -1,18 +1,21 @@
+# The tree (Raspberry Pi). Pulls jobs from the web app over HTTPS - no ports,
+# no tunnel. Needs a .env next to this file:
+#   DEVICE_TOKEN=<same value as the web app's DEVICE_TOKEN>
 services:
   circuitree:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: circuitree
-    ports:
-      - "5000:5000"
+    command: ["python", "-u", "scheduler/worker.py"]
+    env_file: .env
     environment:
+      - WEB_URL=https://tree.cartof.io
       - TREE_LEDS=200
       - LED_GPIO_PIN=18
       - JOB_TIMEOUT=45
     volumes:
       - ./upload/src:/app
-      - ./archives:/app/scheduler/archive
     privileged: true
     devices:
       - /dev/gpiomem:/dev/gpiomem

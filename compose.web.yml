@@ -1,0 +1,18 @@
+# The web app, for running it locally (production runs the published image
+# ghcr.io/circuitreerug/tree-web on jungean, see the infra repo).
+#   DEVICE_TOKEN=dev docker compose -f compose.web.yml up --build
+services:
+  web:
+    build:
+      context: .
+      dockerfile: web.Dockerfile
+    ports:
+      - "5000:5000"
+    environment:
+      - DEVICE_TOKEN=${DEVICE_TOKEN:?set DEVICE_TOKEN}
+      - JOB_TIMEOUT=45
+    volumes:
+      - web-data:/data
+
+volumes:
+  web-data:

@@ -1,8 +1,12 @@
+"""The tree itself: pulls jobs from the web app (WEB_URL) and runs them on
+the LEDs. Outbound HTTPS only - see webapp/routes/device.py for the API."""
+import json
 import time
 import sys
 import os
-import json
 import queue
+import urllib.error
+import urllib.request
 import resource
 import traceback
 import multiprocessing
@@ -13,47 +17,47 @@ from callback import DelayedCallback
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from runner.main import execute_code
 
-JOB_DIR = "jobs"
-LOG_DIR = "logs"
-ARCHIVE_DIR = "archive"
-METADATA_FILE = "metadata.json"
-STATS_FILE = "stats.json"
 TIMEOUT_SECONDS = int(os.environ.get('JOB_TIMEOUT', 45))
 IDLE_DELAY = int(os.environ.get('IDLE_ANIMATION_DELAY', 10))
+POLL_SECONDS = 1
+WEB_URL = os.environ.get('WEB_URL', 'https://tree.cartof.io').rstrip('/')
+DEVICE_TOKEN = os.environ.get('DEVICE_TOKEN', '')
 # Extra address space a job may use on top of what the forked worker already
 # maps. The Zero 2 W has 512 MB in total, shared with Flask and the GPU.
 JOB_MEMORY_MB = int(os.environ.get('JOB_MEMORY_MB', 150))
 
-os.makedirs(JOB_DIR, exist_ok=True)
-os.makedirs(LOG_DIR, exist_ok=True)
-os.makedirs(ARCHIVE_DIR, exist_ok=True)
-
 idle_starter = DelayedCallback(IDLE_DELAY, start_idle_animation)
 
-def load_metadata():
+
+class ApiError(Exception):
+    pass
+
+
+def api(path, payload=None):
+    req = urllib.request.Request(
+        f"{WEB_URL}/device/{path}", method='POST',
+        data=json.dumps(payload or {}).encode(),
+        headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {DEVICE_TOKEN}',
+                 'User-Agent': 'circuitree-device'})
     try:
-        with open(METADATA_FILE, 'r') as f:
-            return json.load(f)
-    except (FileNotFoundError, ValueError):
-        return {}
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return json.load(resp)
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        raise ApiError(f"{path}: {e}") from e
 
-def write_json_atomic(path, data):
-    # Readers (the web app) must never see a half-written file.
-    tmp = f"{path}.tmp"
-    with open(tmp, 'w') as f:
-        json.dump(data, f)
-    os.replace(tmp, path)
 
-def pending_jobs():
-    """Queued job files, oldest first (FCFS - the names are random hashes)."""
-    jobs = []
-    for f in os.listdir(JOB_DIR):
-        if f.endswith(".py") and not f.endswith("_working.py"):
-            try:
-                jobs.append((os.path.getmtime(os.path.join(JOB_DIR, f)), f))
-            except FileNotFoundError:
-                pass
-    return [f for _, f in sorted(jobs)]
+def until_ok(fn, what):
+    """Retry a call to the web app until it works (network down, web app
+    restarting...), backing off up to 30 s."""
+    delay = 1
+    while True:
+        try:
+            return fn()
+        except ApiError as e:
+            print(f"{what} failed ({e}); retrying in {delay}s", flush=True)
+            time.sleep(delay)
+            delay = min(delay * 2, 30)
+
 
 def limit_memory():
     with open('/proc/self/status') as f:
@@ -61,71 +65,29 @@ def limit_memory():
     cap = vm_kb * 1024 + JOB_MEMORY_MB * 1024 * 1024
     resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
 
-def cleanup_old_logs():
-    log_files = [f for f in os.listdir(LOG_DIR) if f.endswith(".log")]
-    if len(log_files) <= 20:
-        return
-    
-    log_files_sorted = sorted(log_files, key=lambda f: os.path.getmtime(os.path.join(LOG_DIR, f)))
-    for log_file in log_files_sorted[:len(log_files) - 20]:
-        os.remove(os.path.join(LOG_DIR, log_file))
-        job_hash = log_file.replace(".log", "")
-        archive_path = os.path.join(ARCHIVE_DIR, f"{job_hash}.py")
-        if os.path.exists(archive_path):
-            os.remove(archive_path)
 
 def execute_code_wrapper(code, result_queue):
-    """Wrapper to run execute_code in a separate process"""
+    """Runs in the forked child."""
     try:
         limit_memory()
-        result = execute_code(code)
-        result_queue.put(('success', result))
+        output, ok = execute_code(code)
+        result_queue.put((output, ok))
     except Exception as e:
-        result_queue.put(('error', str(e)))
+        result_queue.put((f"Error: {e}", False))
 
-def update_stats(success=True):
-    """Update stats file with job completion"""
-    try:
-        with open(STATS_FILE, 'r') as f:
-            stats_data = json.load(f)
-    except (FileNotFoundError, ValueError):
-        stats_data = {'start_time': time.time(), 'total_jobs': 0, 'total_errors': 0}
-    
-    stats_data['total_jobs'] = stats_data.get('total_jobs', 0) + 1
-    if not success:
-        stats_data['total_errors'] = stats_data.get('total_errors', 0) + 1
-    
-    write_json_atomic(STATS_FILE, stats_data)
 
-def run_job(working_path, log_path, archive_path, meta, job_hash):
-    with open(working_path, "r") as f:
-        code = f.read()
-    
-    with open(archive_path, 'w') as archive:
-        archive.write(code)
-    
-    with open(log_path, 'w') as log:
-        log.write(f"Job: {meta['filename']}\n")
-        log.write(f"User: {meta['username']}\n")
-        log.write(f"Hash: {job_hash}\n")
-        log.write("=" * 50 + "\n\n")
-    
-    time.sleep(0.5)
-    
-    # Create a queue for the result
+def run_job(job):
     result_queue = multiprocessing.Queue()
-    
-    # Start the process
-    process = multiprocessing.Process(target=execute_code_wrapper, args=(code, result_queue))
+    process = multiprocessing.Process(target=execute_code_wrapper, args=(job['code'], result_queue))
     process.start()
-    
+
     # Read the result BEFORE joining: a child that put() more than a pipe's
     # worth of output cannot exit until somebody drains the queue, so
     # join-then-get deadlocks and reports a bogus timeout.
     try:
-        status, result = result_queue.get(timeout=TIMEOUT_SECONDS)
+        output, ok = result_queue.get(timeout=TIMEOUT_SECONDS)
     except queue.Empty:
-        status = None
+        output, ok = None, False
 
     process.join(timeout=2)
     stopped_by_us = process.is_alive()
@@ -136,69 +98,60 @@ def run_job(working_path, log_path, archive_path, meta, job_hash):
             process.kill()
             process.join()
 
-    if status is None:
+    if output is None:
         if not stopped_by_us and process.exitcode is not None and process.exitcode < 0:
-            result = f"Error: Job was killed (signal {-process.exitcode}) - out of memory?"
+            output = f"Error: Job was killed (signal {-process.exitcode}) - out of memory?"
         else:
-            result = f"Error: Job exceeded {TIMEOUT_SECONDS} second timeout"
-        update_stats(success=False)
-    elif status == 'error':
-        result = f"Error: {result}"
-        update_stats(success=False)
-    else:
-        update_stats(success=True)
-    
-    with open(log_path, 'a') as log_file:
-        log_file.write(result)
-    
-    os.remove(working_path)
+            output = f"Error: Job exceeded {TIMEOUT_SECONDS} second timeout"
+    return output, ok
 
-def worker_loop():
-    print("Worker started")
-    idle_starter.poke()
-    
-    while True:
-        try:
-            worker_iteration()
-        except Exception:
-            # Never let one bad job or a transient FS error kill the worker:
-            # start.py would keep the container up with nothing running jobs.
-            traceback.print_exc()
-            idle_starter.poke()
-        time.sleep(2)
 
 def worker_iteration():
-    metadata = load_metadata()
-    job_files = pending_jobs()
+    job = api('claim')['job']
+    if job is None:
+        return False
 
-    if job_files:
-        # Cancel idle animation immediately when we find jobs
-        idle_starter.cancel()
-        stop_idle_animation()
-        
-        job_file = job_files[0]
-        job_hash = job_file.replace(".py", "")
-        meta = metadata.get(job_hash, {"filename": "unknown", "username": "unknown"})
-        
-        job_path = os.path.join(JOB_DIR, job_file)
-        working_path = job_path.replace(".py", "_working.py")
-        log_path = os.path.join(LOG_DIR, f"{job_hash}.log")
-        archive_path = os.path.join(ARCHIVE_DIR, f"{job_hash}.py")
-        
-        os.rename(job_path, working_path)
-        print(f"Running: {job_hash}")
+    # Cancel idle animation immediately when we find jobs
+    idle_starter.cancel()
+    stop_idle_animation()
+    print(f"Running: {job['hash']}", flush=True)
 
+    try:
+        output, ok = run_job(job)
+    except Exception:
+        output, ok = f"Error: the tree failed to run this job\n\n{traceback.format_exc()}", False
+    # Never drop a result: keep retrying until the web app has it.
+    until_ok(lambda: api('finish', {'hash': job['hash'], 'output': output, 'ok': ok}), 'reporting result')
+
+    idle_starter.poke()  # cancelled again at once if the next claim finds work
+    return True
+
+
+def worker_loop():
+    if not DEVICE_TOKEN:
+        sys.exit("DEVICE_TOKEN is not set (put it in the .env next to compose.yml)")
+    print(f"Tree device starting, web app: {WEB_URL}", flush=True)
+    idle_starter.poke()
+    until_ok(lambda: api('hello'), 'hello')
+    print("Connected, waiting for jobs", flush=True)
+
+    delay = POLL_SECONDS
+    while True:
         try:
-            run_job(working_path, log_path, archive_path, meta, job_hash)
-        finally:
-            # A job stuck as *_working.py would show "running" forever.
-            if os.path.exists(working_path):
-                os.remove(working_path)
-        cleanup_old_logs()
-
-        # Only poke idle animation if queue is empty now
-        if not pending_jobs():
+            if worker_iteration():
+                delay = POLL_SECONDS
+                continue  # straight on to the next queued job
+            delay = POLL_SECONDS
+        except ApiError as e:
+            # Web app unreachable: keep the idle animation going, back off.
+            print(f"poll failed: {e}", flush=True)
+            delay = min(delay * 2, 30)
+        except Exception:
+            # Never let one bad job kill the worker.
+            traceback.print_exc()
             idle_starter.poke()
+        time.sleep(delay)
+
 
 if __name__ == "__main__":
     worker_loop()

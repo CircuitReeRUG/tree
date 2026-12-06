@@ -9,6 +9,23 @@
     {% block head %}{% endblock %}
 </head>
 <body>
+    <div id="tree-offline" hidden
+         style="position:sticky;top:0;z-index:1000;padding:8px 16px;text-align:center;
+                background:#F6921D;color:#fff;font-family:system-ui,sans-serif;font-weight:600">
+        The tree is asleep right now. You can still submit: your code runs as soon as it wakes up.
+    </div>
     {% block content %}{% endblock %}
+    <script>
+        (function () {
+            var banner = document.getElementById('tree-offline');
+            function check() {
+                fetch('/api/stream').then(function (r) { return r.json(); })
+                    .then(function (d) { banner.hidden = d.device_online; })
+                    .catch(function () {});
+            }
+            check();
+            setInterval(check, 5000);
+        })();
+    </script>
 </body>
 </html>

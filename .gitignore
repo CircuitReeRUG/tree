@@ -4,3 +4,8 @@ __pycache__/
 *logs/
 *jobs/
 metadata.json
+.env
+*.db
+*.db-shm
+*.db-wal
+upload/src/data/

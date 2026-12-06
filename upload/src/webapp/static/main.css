@@ -42,6 +42,25 @@ body {
     background: #555;
 }
 
+/* Same look as the editor's "Run on Tree" button */
+.primary-btn {
+    display: inline-block;
+    padding: 8px 14px;
+    border: 1px solid #F6921D;
+    border-radius: 4px;
+    background-color: #F6921D;
+    color: #FFFFFF;
+    font-size: 14px;
+    font-weight: bold;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.primary-btn:hover {
+    background-color: #e07e14;
+    border-color: #e07e14;
+}
+
 /* Help Button */
 .help-btn {
     position: fixed;

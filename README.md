@@ -154,10 +154,19 @@ sudo python3 tools/ledtest.py 200   # red, green, blue, dim white, chaser
 ```
 Sees green on the "red" step → set `pixel_order=neopixel.GRB` in `upload/src/runner/leds.py`.
 
-## Start on boot
+## How it runs
+
+```
+browser ──> tree.cartof.io (web app, always on, SQLite queue) <── Pi polls /device/claim over HTTPS
+```
+- **Web app** (`web.Dockerfile`, image `ghcr.io/circuitreerug/tree-web`): editor, queue, job pages, device API. Runs on jungean (infra repo). While the Pi is off, jobs wait in the queue and a banner says the tree is asleep.
+- **Tree** (`Dockerfile`, `compose.yml`, on the Pi): `scheduler/worker.py` claims jobs, runs them on the LEDs, posts results back. Outbound HTTPS only.
+- Local web app: `DEVICE_TOKEN=dev docker compose -f compose.web.yml up --build`, then point a device at it with `WEB_URL=http://<host>:5000`.
+
+## Start on boot (Pi)
 
 ```sh
+echo "DEVICE_TOKEN=<token from the web app>" > ~/tree/.env
 sudo ln -s /home/pi/tree/deploy/circuitree.service /etc/systemd/system/
 sudo systemctl enable --now circuitree
 ```
-Public URL: https://tree.cartof.io (through `flask-debug.service`'s tunnel to jungean). While the Pi is off it shows a "tree is asleep" page.
