@@ -3,7 +3,6 @@ from .color import Color
 from RestrictedPython import compile_restricted
 from RestrictedPython.Guards import safe_builtins, safer_getattr, guarded_iter_unpack_sequence, guarded_unpack_sequence
 from RestrictedPython.Eval import default_guarded_getiter
-from RestrictedPython.PrintCollector import PrintCollector
 import math
 import random
 from .exposed import get_exposed_functions
@@ -18,25 +17,17 @@ def _inplacevar_(op, var, expr):
 def _write_(obj):
     return obj
 
-MAX_OUTPUT = 32 * 1024
-
-class CappedPrintCollector(PrintCollector):
-    """print() that stops collecting after MAX_OUTPUT chars, so a print loop
-    can neither eat the Pi's RAM nor produce a log too big to poll."""
+class DisabledPrint:
+    """print() is not available to user code: the tree is the output."""
     def __init__(self, _getattr_=None):
-        super().__init__(_getattr_)
-        self._size = 0
-        self._truncated = False
+        pass
 
-    def write(self, text):
-        if self._size >= MAX_OUTPUT:
-            if not self._truncated:
-                self._truncated = True
-                self.txt.append(f"\n[output truncated at {MAX_OUTPUT // 1024} KB]\n")
-            return
-        text = text[:MAX_OUTPUT - self._size]
-        self._size += len(text)
-        self.txt.append(text)
+    def _call_print(self, *args, **kwargs):
+        raise RuntimeError("print() is disabled on the tree - show it with the LEDs instead")
+
+    def __call__(self):
+        return ""
+
 
 def execute_code(code):
     """Run user code; returns (output, ok)."""
@@ -56,7 +47,7 @@ def execute_code(code):
         "__builtins__": allowed_builtins,
         "_getitem_": lambda obj, index: obj[index],
         "_inplacevar_": _inplacevar_,
-        "_print_": CappedPrintCollector,
+        "_print_": DisabledPrint,
         "_write_": _write_,
         "_getattr_": safer_getattr,
         "_getiter_": default_guarded_getiter,
@@ -74,13 +65,10 @@ def execute_code(code):
     
     try:
         exec(byte_code, restricted_globals)
-        result = restricted_globals.get("_print", lambda: "")()
-        return (result if result.strip() else "No prints invoked, but ur program executed ok (we hope)"), True
+        return "Your program ran without errors.", True
     except Exception as e:
         import traceback
-        result = restricted_globals.get("_print", lambda: "")()
-        error = f"Error: {e}\n\nFull traceback:\n{traceback.format_exc()}"
-        return (result + "\n\n" + error if result.strip() else error), False
+        return f"Error: {e}\n\nFull traceback:\n{traceback.format_exc()}", False
     
 def __debug_cli():
     with open(sys.argv[1], "r") as f:

@@ -53,7 +53,7 @@ PRELUDE_LINES = PRELUDE.count('\n')
 ALLOWED_BUILTINS = {
     'abs', 'all', 'any', 'bin', 'bool', 'callable', 'chr', 'complex', 'delattr', 'divmod',
     'enumerate', 'filter', 'float', 'hash', 'hex', 'id', 'int', 'isinstance', 'issubclass',
-    'len', 'map', 'max', 'min', 'oct', 'ord', 'pow', 'print', 'range', 'repr', 'reversed',
+    'len', 'map', 'max', 'min', 'oct', 'ord', 'pow', 'range', 'repr', 'reversed',
     'round', 'setattr', 'slice', 'sorted', 'str', 'sum', 'zip', 'True', 'False', 'None',
     'list', 'dict', 'tuple', 'set', 'frozenset',
     'Exception', 'ValueError', 'TypeError', 'IndexError', 'KeyError', 'ZeroDivisionError',
