@@ -46,7 +46,12 @@ def execute_code(code):
                         "min": min, "max": max, "abs": abs, "round": round, "pow": pow,
                         "divmod": divmod, "all": all, "any": any, "isinstance": isinstance,
                         "chr": chr, "ord": ord, "hex": hex, "oct": oct, "bin": bin,
-                        "range": range}
+                        "range": range,
+                        # Plain container types. Safe to hand out: the sandbox
+                        # still blocks every _attr (no __class__/__subclasses__
+                        # escapes), imports, open/eval/exec and getattr.
+                        "list": list, "dict": dict, "tuple": tuple, "set": set,
+                        "frozenset": frozenset}
     restricted_globals = {
         "__builtins__": allowed_builtins,
         "_getitem_": lambda obj, index: obj[index],
