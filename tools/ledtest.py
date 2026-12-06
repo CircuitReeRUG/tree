@@ -14,7 +14,7 @@ import sys
 import time
 import rpi_ws281x as ws
 
-N = int(sys.argv[1]) if len(sys.argv) > 1 else 200
+N = int(sys.argv[1]) if len(sys.argv) > 1 else 100
 # count, GPIO18 (PWM0), 800 kHz, DMA 10, not inverted, brightness 64/255, channel 0
 strip = ws.PixelStrip(N, 18, 800000, 10, False, 64, 0, strip_type=ws.WS2811_STRIP_RGB)
 strip.begin()

@@ -150,7 +150,7 @@ Source: [`material/wiring.kicad_sch`](material/wiring.kicad_sch) (KiCad 10). The
 
 ```sh
 cd ~/tree && docker compose down
-sudo python3 tools/ledtest.py 200   # red, green, blue, dim white, chaser
+sudo python3 tools/ledtest.py       # red, green, blue, dim white, chaser
 ```
 Sees green on the "red" step → set `pixel_order=neopixel.GRB` in `upload/src/runner/leds.py`.
 
