@@ -129,3 +129,35 @@ No need for manual handling or DBs (no Mongo @masecla22, sorry), just store file
 
 As for the execution queue, a simple in-memory queue should suffice. On server start, we can scan the upload directory for any pending submissions and add them to the queue. Needless to say, each process is subprocessed and watched by parent.
 
+
+# Hardware
+
+![Wiring schematic](material/wiring.svg)
+
+Source: [`material/wiring.kicad_sch`](material/wiring.kicad_sch) (KiCad 10). The dashed box is what's inside a BSS138 level-shifter module.
+
+| Pi Zero 2 W | Level shifter | Strip / PSU |
+| --- | --- | --- |
+| pin 1 (3V3) | LV | |
+| pin 12 (GPIO18) | LV1 | |
+| pin 6 (GND) | GND | PSU −, strip GND |
+| | HV | PSU +5V, strip 5V |
+| | HV1 | 330 Ω → strip DIN |
+
+74AHCT125 instead of a module: VCC = 5V, 1OE = GND, 1A = GPIO18, 1Y → 330 Ω → DIN.
+
+## Bring-up
+
+```sh
+cd ~/tree && docker compose down
+sudo python3 tools/ledtest.py 200   # red, green, blue, dim white, chaser
+```
+Sees green on the "red" step → set `pixel_order=neopixel.GRB` in `upload/src/runner/leds.py`.
+
+## Start on boot
+
+```sh
+sudo ln -s /home/pi/tree/deploy/circuitree.service /etc/systemd/system/
+sudo systemctl enable --now circuitree
+```
+Public URL: https://tree.cartof.io (through `flask-debug.service`'s tunnel to jungean). While the Pi is off it shows a "tree is asleep" page.
