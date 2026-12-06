@@ -1,0 +1,179 @@
+{% extends 'base.html' %}
+
+{% block title %}Admin - CircuitRee{% endblock %}
+
+{% block head %}
+<meta name="robots" content="noindex">
+<style>
+    .admin { max-width: 900px; margin: 0 auto; padding: 24px 16px 80px; }
+    .admin h1 { margin: 0 0 4px; }
+    .admin h2 { margin: 28px 0 10px; font-size: 18px; }
+    .status-line { color: #666; margin: 0; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: #c0392b; }
+    .dot.on { background: #27ae60; }
+    .stats { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+    .stat { background: #fff; border-radius: 4px; padding: 10px 14px; min-width: 110px; }
+    .stat b { display: block; font-size: 22px; }
+    .stat span { color: #666; font-size: 13px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn2 { display: inline-block; padding: 8px 14px; border-radius: 4px; border: 1px solid #333;
+            background: #333; color: #fff; font: inherit; font-size: 14px; cursor: pointer; }
+    .btn2:hover { background: #555; }
+    .btn2.danger { background: #fff; color: #c0392b; border-color: #c0392b; }
+    .btn2.danger:hover { background: #fdecea; }
+    .btn2.armed { background: #c0392b; color: #fff; }
+    .admin input[type=text] { padding: 8px 10px; border: 1px solid #bbb; border-radius: 4px; font: inherit; font-size: 14px; }
+    #msg { min-height: 22px; margin: 14px 0 0; color: #333; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 4px; overflow: hidden; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eee; font-size: 14px; }
+    th { background: #F6921D; color: #fff; font-weight: 600; }
+    tr.running td { background: #FFF4E6; }
+    td a { color: inherit; }
+    .empty { color: #666; padding: 12px 0; }
+    .paused-note { background: #333; color: #fff; padding: 8px 12px; border-radius: 4px; margin-top: 12px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="admin">
+    <h1>Admin</h1>
+    <p class="status-line"><span id="dot" class="dot"></span><span id="device">…</span></p>
+    <div id="paused-note" class="paused-note" hidden>The tree is paused. Jobs keep queueing but nothing runs until you resume.</div>
+
+    <div class="stats">
+        <div class="stat"><b id="s-pending">–</b><span>waiting</span></div>
+        <div class="stat"><b id="s-total">–</b><span>jobs run</span></div>
+        <div class="stat"><b id="s-errors">–</b><span>failed</span></div>
+        <div class="stat"><b id="s-uptime">–</b><span>since reset</span></div>
+    </div>
+
+    <p id="msg" role="status"></p>
+
+    <h2>Queue</h2>
+    <div class="actions">
+        <button class="btn2 danger" data-action="clear-queue" data-confirm>Clear queue</button>
+        <button class="btn2 danger" data-action="stop-running" data-confirm>Stop running job</button>
+        <button class="btn2" id="pause-btn" data-action="pause">Pause tree</button>
+    </div>
+
+    <h2>Remove a user's waiting jobs</h2>
+    <form class="actions" id="user-form">
+        <input type="text" id="user" placeholder="Username" maxlength="32" required>
+        <button class="btn2 danger" type="submit">Remove their jobs</button>
+    </form>
+
+    <h2>Running and waiting</h2>
+    <div id="jobs"></div>
+
+    <h2>Other</h2>
+    <div class="actions">
+        <button class="btn2 danger" data-action="reset-stats" data-confirm>Reset stats</button>
+        <a class="btn2" href="/queue" style="text-decoration:none">Public queue</a>
+    </div>
+</div>
+
+<script>
+(function () {
+    const BASE = '{{ admin_path }}';
+    const $ = (id) => document.getElementById(id);
+
+    function say(text) { $('msg').textContent = text; }
+
+    function post(action, body) {
+        return fetch(BASE + '/api/' + action, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Admin-Request': '1' },
+            body: JSON.stringify(body || {}),
+        }).then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
+          .then(d => { say(d.message); refresh(); })
+          .catch(e => say('Failed: ' + e.message));
+    }
+
+    // Destructive buttons need a second click within 3 s (no browser popups).
+    function arm(btn, run) {
+        if (btn.dataset.armed) { clearTimeout(btn._t); reset(btn); run(); return; }
+        btn.dataset.armed = '1';
+        btn._label = btn.textContent;
+        btn.textContent = 'Click again to confirm';
+        btn.classList.add('armed');
+        btn._t = setTimeout(() => reset(btn), 3000);
+    }
+    function reset(btn) {
+        delete btn.dataset.armed;
+        btn.classList.remove('armed');
+        if (btn._label) btn.textContent = btn._label;
+    }
+
+    document.querySelectorAll('[data-action]').forEach(btn => btn.addEventListener('click', () => {
+        const go = () => post(btn.dataset.action);
+        if (btn.hasAttribute('data-confirm')) arm(btn, go); else go();
+    }));
+
+    $('user-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const btn = e.target.querySelector('button');
+        arm(btn, () => post('clear-user', { username: $('user').value.trim() }));
+    });
+
+    function ago(t) {
+        const s = Math.max(0, Math.round(Date.now() / 1000 - t));
+        return s < 60 ? s + ' s ago' : s < 3600 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago';
+    }
+
+    function render(d) {
+        $('dot').classList.toggle('on', d.device_online);
+        $('device').textContent = d.device_online ? 'Tree online'
+            : 'Tree offline' + (d.device_last_seen ? ' (last seen ' + ago(d.device_last_seen) + ')' : ' (never connected)');
+        $('paused-note').hidden = !d.paused;
+        const pb = $('pause-btn');
+        pb.dataset.action = d.paused ? 'resume' : 'pause';
+        pb.textContent = d.paused ? 'Resume tree' : 'Pause tree';
+        $('s-pending').textContent = d.pending_jobs;
+        $('s-total').textContent = d.total_jobs;
+        $('s-errors').textContent = d.total_errors;
+        $('s-uptime').textContent = ago(d.start_time).replace(' ago', '');
+
+        const box = $('jobs');
+        box.replaceChildren();
+        if (!d.jobs.length) {
+            const p = document.createElement('p'); p.className = 'empty'; p.textContent = 'Nothing running or waiting.';
+            box.append(p); return;
+        }
+        const table = document.createElement('table');
+        table.innerHTML = '<thead><tr><th>#</th><th>User</th><th>Status</th><th>Submitted</th><th></th></tr></thead>';
+        const tbody = document.createElement('tbody');
+        d.jobs.forEach((j, i) => {
+            const tr = document.createElement('tr');
+            if (j.status === 'running') tr.className = 'running';
+            const cells = [String(i + 1), j.username, j.status, ago(j.submitted_at)];
+            cells.forEach((text, c) => {
+                const td = document.createElement('td');
+                if (c === 1) { const a = document.createElement('a'); a.href = '/job/' + j.hash; a.textContent = text; td.append(a); }
+                else td.textContent = text;
+                tr.append(td);
+            });
+            const td = document.createElement('td');
+            const b = document.createElement('button');
+            b.className = 'btn2 danger';
+            if (j.status === 'running') { b.textContent = 'Stop'; b.onclick = () => arm(b, () => post('stop-running')); }
+            else { b.textContent = 'Remove'; b.onclick = () => arm(b, () => post('delete-job', { hash: j.hash })); }
+            td.append(b); tr.append(td);
+            tbody.append(tr);
+        });
+        table.append(tbody);
+        box.append(table);
+    }
+
+    let busy = false;
+    function refresh() {
+        // Don't redraw the table under someone halfway through a confirm.
+        if (busy || document.querySelector('#jobs [data-armed]')) return;
+        busy = true;
+        fetch(BASE + '/api/state').then(r => r.json()).then(render)
+            .catch(() => {}).finally(() => { busy = false; });
+    }
+    refresh();
+    setInterval(refresh, 3000);
+})();
+</script>
+{% endblock %}

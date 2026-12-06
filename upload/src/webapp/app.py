@@ -13,11 +13,13 @@ def create_app():
     from .routes.job import job_bp
     from .routes.editor import editor_bp
     from .routes.device import device_bp
+    from .routes.admin import admin_bp
     
     app.register_blueprint(queue_bp)
     app.register_blueprint(job_bp)
     app.register_blueprint(editor_bp)
     app.register_blueprint(device_bp)
+    app.register_blueprint(admin_bp)
     
     return app
 

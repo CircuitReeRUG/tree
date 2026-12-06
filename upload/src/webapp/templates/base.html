@@ -23,7 +23,10 @@
             function check() {
                 fetch('/api/stream').then(function (r) { return r.json(); })
                     .then(function (d) {
-                        banner.hidden = d.device_online;
+                        banner.hidden = d.device_online && !d.paused;
+                        banner.textContent = d.paused
+                            ? 'The tree is taking a short break. You can still submit: your code runs when it is back.'
+                            : 'The tree is asleep right now. You can still submit: your code runs as soon as it wakes up.';
                         var n = d.pending_jobs, text = n === 0 ? 'Queue empty' : 'Queue: ' + n + ' waiting';
                         if (d.current_user) text += ' · running ' + d.current_user + "'s code";
                         pill.textContent = text;

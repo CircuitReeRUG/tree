@@ -77,6 +77,7 @@ def init():
         conn.execute("INSERT OR IGNORE INTO counters VALUES ('total_jobs', 0)")
         conn.execute("INSERT OR IGNORE INTO counters VALUES ('total_errors', 0)")
         conn.execute("INSERT OR IGNORE INTO counters VALUES ('device_last_seen', 0)")
+        conn.execute("INSERT OR IGNORE INTO counters VALUES ('paused', 0)")
         conn.commit()
     finally:
         conn.close()
@@ -151,6 +152,7 @@ def stream_stats():
         'last_user': last['username'] if last else None,
         'pending_jobs': pending,
         'device_online': time.time() - counters.get('device_last_seen', 0) < DEVICE_OFFLINE_AFTER,
+        'paused': bool(counters.get('paused', 0)),
     }
 
 
@@ -197,6 +199,8 @@ def claim_next():
         conn.execute("UPDATE counters SET value = ? WHERE name = 'device_last_seen'", (time.time(),))
         if conn.execute("SELECT 1 FROM jobs WHERE status = 'running' LIMIT 1").fetchone():
             return None  # one job at a time, even if a confused device asks twice
+        if conn.execute("SELECT value FROM counters WHERE name = 'paused'").fetchone()[0]:
+            return None  # paused by an admin: keep the queue, run nothing
         row = conn.execute(
             "SELECT * FROM jobs WHERE status = 'pending' ORDER BY id LIMIT 1").fetchone()
         if row is None:
@@ -227,3 +231,59 @@ def finish(job_hash, result, ok):
                    (SELECT id FROM jobs WHERE status IN ('completed', 'failed') ORDER BY id DESC LIMIT ?)""",
             (KEEP_FINISHED,))
     return True
+
+
+def is_cancelled(job_hash):
+    """Asked by the device while it runs a job: did an admin stop it?"""
+    with _db() as conn:
+        row = conn.execute('SELECT status FROM jobs WHERE hash = ?', (job_hash,)).fetchone()
+    return row is None or row['status'] != 'running'
+
+
+# --- admin (webapp/routes/admin.py) --------------------------------------------
+
+def admin_overview():
+    with _db() as conn:
+        jobs = [dict(r) for r in conn.execute(
+            """SELECT hash, username, status, submitted_at, started_at FROM jobs
+               WHERE status IN ('pending', 'running') ORDER BY id""")]
+        last_seen = conn.execute("SELECT value FROM counters WHERE name = 'device_last_seen'").fetchone()[0]
+    stats = stream_stats()
+    return {'jobs': jobs, 'device_last_seen': last_seen, **stats}
+
+
+def clear_pending(username=None):
+    """Delete waiting jobs (all, or one user's). Returns how many."""
+    with _db(write=True) as conn:
+        if username is None:
+            cur = conn.execute("DELETE FROM jobs WHERE status = 'pending'")
+        else:
+            cur = conn.execute("DELETE FROM jobs WHERE status = 'pending' AND username = ?", (username,))
+        return cur.rowcount
+
+
+def delete_pending(job_hash):
+    with _db(write=True) as conn:
+        return conn.execute("DELETE FROM jobs WHERE status = 'pending' AND hash = ?", (job_hash,)).rowcount
+
+
+def stop_running():
+    """Mark the running job failed; the device notices within ~2 s and kills it."""
+    with _db(write=True) as conn:
+        cur = conn.execute(
+            """UPDATE jobs SET status = 'failed', finished_at = ?, output = output || ?
+               WHERE status = 'running'""", (time.time(), 'Error: stopped by an admin'))
+        if cur.rowcount:
+            conn.execute("UPDATE counters SET value = value + 1 WHERE name IN ('total_jobs', 'total_errors')")
+        return cur.rowcount
+
+
+def set_paused(paused):
+    with _db(write=True) as conn:
+        conn.execute("UPDATE counters SET value = ? WHERE name = 'paused'", (1 if paused else 0,))
+
+
+def reset_stats():
+    with _db(write=True) as conn:
+        conn.execute("UPDATE counters SET value = 0 WHERE name IN ('total_jobs', 'total_errors')")
+        conn.execute("UPDATE counters SET value = ? WHERE name = 'start_time'", (time.time(),))

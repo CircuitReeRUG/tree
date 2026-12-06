@@ -11,6 +11,7 @@ services:
     environment:
       - DEVICE_TOKEN=${DEVICE_TOKEN:?set DEVICE_TOKEN}
       - JOB_TIMEOUT=45
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}  # /ChippyIsTheGOAT; empty = admin page off
     volumes:
       - web-data:/data
 

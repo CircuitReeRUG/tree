@@ -4,6 +4,7 @@ outbound HTTPS calls here - nothing connects to it.
     POST /device/hello   on startup: fail whatever it was running before
     POST /device/claim   heartbeat + next job ({"job": null} when idle)
     POST /device/finish  {"hash", "output", "ok"}
+    POST /device/status  {"hash"} while running -> {"cancel": bool} (admin stop)
 
 Auth: `Authorization: Bearer $DEVICE_TOKEN`. Unset token = API disabled.
 """
@@ -53,3 +54,11 @@ def finish():
         abort(400)
     recorded = store.finish(job_hash, output[:MAX_OUTPUT], ok)
     return jsonify({"ok": True, "recorded": recorded})
+
+
+@device_bp.route('/status', methods=['POST'])
+def status():
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data.get('hash'), str):
+        abort(400)
+    return jsonify({"cancel": store.is_cancelled(data['hash'])})

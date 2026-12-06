@@ -16,6 +16,11 @@
         <p>Hash: <code>{{ job_hash }}</code></p>
     </div>
 
+    <div id="live" class="output-section" hidden>
+        <h2>Watch it live</h2>
+        <div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:4px;background:#000"></div>
+    </div>
+
     <div class="output-section">
         <h2>Output</h2>
         <pre id="output">{{ output if output else 'No output yet...' }}</pre>
@@ -28,7 +33,23 @@
 </div>
 
 <script>
-    const pollInterval = setInterval(() => {
+    // Embed the stream once the job starts, and keep it after it finishes
+    // (yanking the video away the moment the effect ends is annoying).
+    function showLive() {
+        const live = document.getElementById('live');
+        if (!live.hidden) return;
+        const frame = document.createElement('iframe');
+        frame.src = 'https://www.youtube.com/embed/live_stream?channel=UCiQ5vQKKIqoC5t_T--9ls8Q&autoplay=1&mute=1';
+        frame.allow = 'autoplay; encrypted-media; picture-in-picture';
+        frame.allowFullscreen = true;
+        frame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0';
+        live.querySelector('div').append(frame);
+        live.hidden = false;
+    }
+    if ('{{ status }}' === 'running') showLive();
+
+    let pollInterval;
+    function poll() {
         fetch('/api/job/{{ job_hash }}')
             .then(r => r.json())
             .then(data => {
@@ -44,11 +65,14 @@
                     pos.textContent = '';
                 }
                 
+                if (data.status === 'running') showLive();
                 // Stop polling if job is completed or failed
                 if (data.status === 'completed' || data.status === 'failed') {
                     clearInterval(pollInterval);
                 }
             });
-    }, 2000);
+    }
+    poll();
+    pollInterval = setInterval(poll, 2000);
 </script>
 {% endblock %}

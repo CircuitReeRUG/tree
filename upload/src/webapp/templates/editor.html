@@ -83,6 +83,7 @@
                 <input type="hidden" name="editor_code" id="editor_code">
                 <input type="text" name="username" placeholder="Username (optional)" maxlength="32">
                 <button type="submit" class="primary">Run on Tree</button>
+                <span style="color:#858585;font-size:13px">max {{ job_timeout }} s per run</span>
             </form>
         </div>
         <div id="message"></div>
@@ -387,9 +388,13 @@ clearLEDs()
                 messageDiv.textContent = 'Error: ' + data.error;
                 messageDiv.style.color = '#FF6B6B';
             } else if (data.job_hash) {
-                setTimeout(() => {
-                    window.location.href = '/job/' + data.job_hash;
-                }, 1000);
+                // Remember it for "my jobs" on the queue page (this browser only).
+                try {
+                    const mine = JSON.parse(localStorage.getItem('myJobs') || '[]');
+                    mine.unshift(data.job_hash);
+                    localStorage.setItem('myJobs', JSON.stringify(mine.slice(0, 100)));
+                } catch (err) { /* storage blocked: no highlighting, that's all */ }
+                window.location.href = '/job/' + data.job_hash;
             }
         })
         .catch(error => {

@@ -58,4 +58,5 @@ def stream_api():
         'total_jobs': stats['total_jobs'],
         'pending_jobs': stats['pending_jobs'],
         'device_online': stats['device_online'],
+        'paused': stats['paused'],
     })

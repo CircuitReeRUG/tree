@@ -20,6 +20,7 @@ from runner.main import execute_code
 TIMEOUT_SECONDS = int(os.environ.get('JOB_TIMEOUT', 45))
 IDLE_DELAY = int(os.environ.get('IDLE_ANIMATION_DELAY', 10))
 POLL_SECONDS = 1
+CANCEL_CHECK_SECONDS = 2
 WEB_URL = os.environ.get('WEB_URL', 'https://tree.cartof.io').rstrip('/')
 DEVICE_TOKEN = os.environ.get('DEVICE_TOKEN', '')
 # Extra address space a job may use on top of what the forked worker already
@@ -33,14 +34,14 @@ class ApiError(Exception):
     pass
 
 
-def api(path, payload=None):
+def api(path, payload=None, timeout=15):
     req = urllib.request.Request(
         f"{WEB_URL}/device/{path}", method='POST',
         data=json.dumps(payload or {}).encode(),
         headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {DEVICE_TOKEN}',
                  'User-Agent': 'circuitree-device'})
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             return json.load(resp)
     except (urllib.error.URLError, OSError, ValueError) as e:
         raise ApiError(f"{path}: {e}") from e
@@ -84,12 +85,25 @@ def run_job(job):
     # Read the result BEFORE joining: a child that put() more than a pipe's
     # worth of output cannot exit until somebody drains the queue, so
     # join-then-get deadlocks and reports a bogus timeout.
-    try:
-        output, ok = result_queue.get(timeout=TIMEOUT_SECONDS)
-    except queue.Empty:
-        output, ok = None, False
+    output, ok, cancelled = None, False, False
+    deadline = time.monotonic() + TIMEOUT_SECONDS
+    next_check = time.monotonic() + CANCEL_CHECK_SECONDS
+    while time.monotonic() < deadline:
+        try:
+            output, ok = result_queue.get(timeout=min(0.5, max(0.01, deadline - time.monotonic())))
+            break
+        except queue.Empty:
+            pass
+        if time.monotonic() >= next_check:
+            next_check = time.monotonic() + CANCEL_CHECK_SECONDS
+            try:
+                if api('status', {'hash': job['hash']}, timeout=3).get('cancel'):
+                    cancelled = True
+                    break
+            except ApiError:
+                pass  # can't reach the web app: just keep running the job
 
-    process.join(timeout=2)
+    process.join(timeout=0 if cancelled else 2)
     stopped_by_us = process.is_alive()
     if stopped_by_us:
         process.terminate()
@@ -98,7 +112,9 @@ def run_job(job):
             process.kill()
             process.join()
 
-    if output is None:
+    if cancelled:
+        output, ok = "Error: stopped by an admin", False
+    elif output is None:
         if not stopped_by_us and process.exitcode is not None and process.exitcode < 0:
             output = f"Error: Job was killed (signal {-process.exitcode}) - out of memory?"
         else:

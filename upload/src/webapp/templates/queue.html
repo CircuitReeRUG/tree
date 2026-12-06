@@ -8,7 +8,10 @@
 <div class="queue-page">
     <div id="header">
         <h1>Queue</h1>
-        <p class="notice">Note: Only the most recent 20 completed jobs are kept. Older logs are automatically removed.</p>
+        <label id="mine-filter" style="display:none;gap:6px;align-items:center;cursor:pointer">
+            <input type="checkbox" id="only-mine"> Only my jobs
+        </label>
+        <p class="notice">Showing everything waiting or running, plus the last 50 finished jobs.</p>
     </div>
     <div id="queue-container">
         {% if jobs %}
@@ -22,7 +25,7 @@
                 </thead>
                 <tbody>
                     {% for job in jobs %}
-                    <tr class="queue-item status-{{ job.status }}" onclick="window.location.href='/job/{{ job.hash }}'">
+                    <tr class="queue-item status-{{ job.status }}" data-hash="{{ job.hash }}" onclick="window.location.href='/job/{{ job.hash }}'">
                         <td>{{ job.timestamp }}</td>
                         <td>{{ job.username }}</td>
                         <td>{{ job.status }}</td>
@@ -36,4 +39,32 @@
     </div>
     <a href="{{ url_for('editor.editor_view') }}" class="upload-link">Write New Code</a>
 </div>
+<style>
+    tr.mine td:first-child { box-shadow: inset 4px 0 0 #F6921D; }
+    tr.mine td { font-weight: 600; }
+    .you-tag { color: #F6921D; font-weight: 600; }
+    .queue-page.only-mine tr.queue-item:not(.mine) { display: none; }
+</style>
+<script>
+    (function () {
+        let mine = [];
+        try { mine = JSON.parse(localStorage.getItem('myJobs') || '[]'); } catch (e) {}
+        const set = new Set(mine);
+        let found = 0;
+        document.querySelectorAll('tr.queue-item[data-hash]').forEach(tr => {
+            if (!set.has(tr.dataset.hash)) return;
+            found++;
+            tr.classList.add('mine');
+            const tag = document.createElement('span');
+            tag.className = 'you-tag';
+            tag.textContent = ' (you)';
+            tr.children[1].append(tag);
+        });
+        if (!found) return;
+        const label = document.getElementById('mine-filter');
+        label.style.display = 'inline-flex';
+        document.getElementById('only-mine').addEventListener('change', e =>
+            document.querySelector('.queue-page').classList.toggle('only-mine', e.target.checked));
+    })();
+</script>
 {% endblock %}
