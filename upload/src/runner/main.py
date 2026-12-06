@@ -18,6 +18,26 @@ def _inplacevar_(op, var, expr):
 def _write_(obj):
     return obj
 
+MAX_OUTPUT = 32 * 1024
+
+class CappedPrintCollector(PrintCollector):
+    """print() that stops collecting after MAX_OUTPUT chars, so a print loop
+    can neither eat the Pi's RAM nor produce a log too big to poll."""
+    def __init__(self, _getattr_=None):
+        super().__init__(_getattr_)
+        self._size = 0
+        self._truncated = False
+
+    def write(self, text):
+        if self._size >= MAX_OUTPUT:
+            if not self._truncated:
+                self._truncated = True
+                self.txt.append(f"\n[output truncated at {MAX_OUTPUT // 1024} KB]\n")
+            return
+        text = text[:MAX_OUTPUT - self._size]
+        self._size += len(text)
+        self.txt.append(text)
+
 def execute_code(code):
     byte_code = compile_restricted(code, "<user_code>", "exec")
     allowed_builtins = {**safe_builtins, "enumerate": enumerate, "zip": zip, "map": map,
@@ -30,7 +50,7 @@ def execute_code(code):
         "__builtins__": allowed_builtins,
         "_getitem_": lambda obj, index: obj[index],
         "_inplacevar_": _inplacevar_,
-        "_print_": PrintCollector,
+        "_print_": CappedPrintCollector,
         "_write_": _write_,
         "_getattr_": safer_getattr,
         "_getiter_": default_guarded_getiter,

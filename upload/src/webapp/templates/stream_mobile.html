@@ -154,13 +154,13 @@
                     const lastEl = document.getElementById('last-user');
 
                     if (data.current_user) {
-                        currentEl.innerHTML = data.current_user;
+                        currentEl.textContent = data.current_user;
                     } else {
                         currentEl.innerHTML = '<span class="no-user">Idle</span>';
                     }
 
                     if (data.last_user) {
-                        lastEl.innerHTML = data.last_user;
+                        lastEl.textContent = data.last_user;
                     } else {
                         lastEl.innerHTML = '<span class="no-user">None</span>';
                     }

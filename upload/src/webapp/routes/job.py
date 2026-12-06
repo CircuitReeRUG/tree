@@ -10,10 +10,11 @@ LOG_DIR = os.path.join(BASE_DIR, "logs")
 METADATA_FILE = os.path.join(BASE_DIR, "metadata.json")
 
 def load_metadata():
-    if os.path.exists(METADATA_FILE):
+    try:
         with open(METADATA_FILE, 'r') as f:
             return json.load(f)
-    return {}
+    except (FileNotFoundError, ValueError):
+        return {}
 
 @job_bp.route('/job/<job_hash>')
 def job_view(job_hash):

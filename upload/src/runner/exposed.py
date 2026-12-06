@@ -8,15 +8,24 @@ current_leds = [(0, 0, 0, 0)] * SIZE
 def getLEDCount():
     return SIZE
     
+def _clamp(v, hi):
+    return max(0, min(hi, int(v)))
+
 def setLEDs(new_leds):
     global current_leds
     if len(new_leds) != SIZE:
-        raise ValueError("LED list size does not match Tree size")
-    
-    current_leds = new_leds
+        raise ValueError(f"setLEDs needs exactly {SIZE} LEDs, got {len(new_leds)}")
+
     payload = bytearray()
-    for led in current_leds:
-        payload.extend(led)
+    for i, led in enumerate(new_leds):
+        try:
+            r, g, b, l = led
+            # Floats are fine (int() them); out-of-range values are clamped
+            # rather than blowing up deep inside bytearray/neopixel.
+            payload += bytes((_clamp(r, 255), _clamp(g, 255), _clamp(b, 255), _clamp(l, 100)))
+        except (TypeError, ValueError):
+            raise ValueError(f"LED {i} must be (R, G, B, L) numbers, got {led!r}") from None
+    current_leds = list(new_leds)
     leds.set_framebuf(bytes(payload))
     return True
 

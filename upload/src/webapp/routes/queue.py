@@ -13,20 +13,19 @@ METADATA_FILE = os.path.join(BASE_DIR, "metadata.json")
 STATS_FILE = os.path.join(BASE_DIR, "stats.json")
 
 def load_metadata():
-    if os.path.exists(METADATA_FILE):
+    try:
         with open(METADATA_FILE, 'r') as f:
             return json.load(f)
-    return {}
+    except (FileNotFoundError, ValueError):
+        return {}
 
 def load_stats():
-    if os.path.exists(STATS_FILE):
+    # Read-only: the worker is the only writer of stats.json.
+    try:
         with open(STATS_FILE, 'r') as f:
             return json.load(f)
-    # Initialize if doesn't exist
-    stats = {'start_time': time.time(), 'total_jobs': 0, 'total_errors': 0}
-    with open(STATS_FILE, 'w') as f:
-        json.dump(stats, f)
-    return stats
+    except (FileNotFoundError, ValueError):
+        return {'start_time': time.time(), 'total_jobs': 0, 'total_errors': 0}
 
 def get_queue_data():
     queue_items = []
