@@ -22,6 +22,9 @@ from runner.main import execute_code
 TIMEOUT_SECONDS = int(os.environ.get('JOB_TIMEOUT', 45))
 IDLE_DELAY = int(os.environ.get('IDLE_ANIMATION_DELAY', 10))
 POLL_SECONDS = 1
+# Retry backoff cap. Keep it well under the web app's DEVICE_OFFLINE_AFTER
+# (30 s), or one network blip shows the tree as off long after it's back.
+MAX_RETRY_SECONDS = 5
 CANCEL_CHECK_SECONDS = 2
 WEB_URL = os.environ.get('WEB_URL', 'https://tree.cartof.io').rstrip('/')
 DEVICE_TOKEN = os.environ.get('DEVICE_TOKEN', '')
@@ -51,7 +54,7 @@ def api(path, payload=None, timeout=15):
 
 def until_ok(fn, what):
     """Retry a call to the web app until it works (network down, web app
-    restarting...), backing off up to 30 s."""
+    restarting...), backing off up to MAX_RETRY_SECONDS."""
     delay = 1
     while True:
         try:
@@ -59,7 +62,7 @@ def until_ok(fn, what):
         except ApiError as e:
             print(f"{what} failed ({e}); retrying in {delay}s", flush=True)
             time.sleep(delay)
-            delay = min(delay * 2, 30)
+            delay = min(delay * 2, MAX_RETRY_SECONDS)
 
 
 def limit_memory():
@@ -172,7 +175,7 @@ def worker_loop():
             # Web app unreachable: keep the idle animation going, back off.
             print(f"poll failed: {e}", flush=True)
             status_led.set_state(status_led.OFFLINE)
-            delay = min(delay * 2, 30)
+            delay = min(delay * 2, MAX_RETRY_SECONDS)
         except Exception:
             # Never let one bad job kill the worker.
             traceback.print_exc()

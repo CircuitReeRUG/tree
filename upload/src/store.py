@@ -17,8 +17,10 @@ from contextlib import contextmanager
 DB_PATH = os.environ.get(
     'TREE_DB', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'tree.db'))
 JOB_TIMEOUT = int(os.environ.get('JOB_TIMEOUT', 45))
-# The device polls about once a second; this long without a poll = offline.
-DEVICE_OFFLINE_AFTER = 15
+# Every device API call is a heartbeat: ~1/s while idle, every 2 s while a job
+# runs. Allow for a claim stuck on the DB lock (busy_timeout 10 s), network
+# hiccups and the device's capped retry backoff before calling it offline.
+DEVICE_OFFLINE_AFTER = int(os.environ.get('DEVICE_OFFLINE_AFTER', 30))
 KEEP_FINISHED = int(os.environ.get('KEEP_FINISHED_JOBS', 500))
 
 SCHEMA = """
@@ -164,6 +166,12 @@ def device_online():
 
 # --- device side (called through the device API) ------------------------------
 
+def heartbeat():
+    """Any authenticated device call: the tree is alive."""
+    with _db(write=True) as conn:
+        conn.execute("UPDATE counters SET value = ? WHERE name = 'device_last_seen'", (time.time(),))
+
+
 def _fail_running(conn, where, params, reason):
     cur = conn.execute(
         f"""UPDATE jobs SET status = 'failed', finished_at = ?, output = output || ?
@@ -177,7 +185,6 @@ def recover():
     """The device (re)started: whatever it was running is gone."""
     with _db(write=True) as conn:
         _fail_running(conn, '1', (), 'the tree restarted while this job was running')
-        conn.execute("UPDATE counters SET value = ? WHERE name = 'device_last_seen'", (time.time(),))
 
 
 def reap_stale():
@@ -194,9 +201,8 @@ def has_pending():
 
 def claim_next():
     """Atomically mark the oldest pending job as running and return it.
-    Every call is also the device's heartbeat."""
+    (The heartbeat is recorded for every device call, in webapp/routes/device.py.)"""
     with _db(write=True) as conn:
-        conn.execute("UPDATE counters SET value = ? WHERE name = 'device_last_seen'", (time.time(),))
         if conn.execute("SELECT 1 FROM jobs WHERE status = 'running' LIMIT 1").fetchone():
             return None  # one job at a time, even if a confused device asks twice
         if conn.execute("SELECT value FROM counters WHERE name = 'paused'").fetchone()[0]:

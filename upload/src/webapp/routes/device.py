@@ -2,11 +2,13 @@
 outbound HTTPS calls here - nothing connects to it.
 
     POST /device/hello   on startup: fail whatever it was running before
-    POST /device/claim   heartbeat + next job ({"job": null} when idle)
+    POST /device/claim   next job ({"job": null} when idle)
     POST /device/finish  {"hash", "output", "ok"}
     POST /device/status  {"hash"} while running -> {"cancel": bool} (admin stop)
 
 Auth: `Authorization: Bearer $DEVICE_TOKEN`. Unset token = API disabled.
+Every authenticated call is a heartbeat (keeps the tree shown as online),
+so a long job - which only calls /status - doesn't look like an outage.
 """
 import hmac
 import os
@@ -29,6 +31,7 @@ def authenticate():
     given = header[len('Bearer '):] if header.startswith('Bearer ') else ''
     if not hmac.compare_digest(given.encode(), TOKEN.encode()):
         abort(401)
+    store.heartbeat()
 
 
 @device_bp.route('/hello', methods=['POST'])
