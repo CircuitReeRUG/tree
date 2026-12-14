@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Tree code panel</title>
+    <!-- OBS browser source: the code on the tree right now (or the last run).
+         Fills whatever size the source is given; long code scrolls. -->
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { height: 100%; }
+        body {
+            background: transparent;
+            color: #ddd;
+            overflow: hidden;
+            padding: 20px;
+            font-family: 'DejaVu Sans Mono', monospace;
+        }
+        .panel {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            background: rgba(0, 0, 0, 0.8);
+        }
+        .head {
+            display: flex;
+            gap: 16px;
+            padding: 10px 16px;
+            font-size: 16px;
+            border-bottom: 1px solid #333;
+        }
+        .head .state { color: #888; }
+        .running .head .state { color: #F6921D; }
+        .head .file { margin-left: auto; color: #888; }
+        .code-wrap { position: relative; flex: 1; overflow: hidden; }
+        pre {
+            position: absolute;
+            left: 0; right: 0; top: 0;
+            padding: 10px 16px;
+            font: inherit;
+            font-size: 17px;
+            line-height: 1.45;
+            white-space: pre;
+        }
+        .n { color: #555; display: inline-block; width: 3ch; text-align: right; margin-right: 2ch; }
+        .c { color: #777; }
+        .s { color: #9c9; }
+        .k { color: #F6921D; }
+        .empty { padding: 10px 16px; color: #888; font-size: 17px; }
+    </style>
+</head>
+<body>
+<div class="panel" id="panel">
+    <div class="head">
+        <span class="state" id="state"></span>
+        <span id="who"></span>
+        <span class="file" id="file"></span>
+    </div>
+    <div class="code-wrap" id="wrap"><pre id="code"></pre></div>
+</div>
+
+<script>
+    const KW = new Set(('False None True and as break continue def elif else except finally for from ' +
+        'if import in is lambda not or pass return try while with').split(' '));
+    // comment | string | word | anything else
+    const TOKEN = /(#.*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|([A-Za-z_]\w*)|([\s\S])/g;
+
+    function add(parent, cls, text) {
+        const s = document.createElement('span');
+        if (cls) s.className = cls;
+        s.textContent = text;
+        parent.appendChild(s);
+    }
+
+    function render(code) {
+        const pre = document.getElementById('code');
+        pre.replaceChildren();
+        code.replace(/\s+$/, '').split('\n').forEach((line, i) => {
+            if (i) pre.appendChild(document.createTextNode('\n'));
+            add(pre, 'n', String(i + 1));
+            let m;
+            TOKEN.lastIndex = 0;
+            while ((m = TOKEN.exec(line)) !== null) {
+                add(pre, m[1] ? 'c' : m[2] ? 's' : (m[3] && KW.has(m[3])) ? 'k' : '', m[0]);
+            }
+        });
+    }
+
+    // Long code: scroll down, pause, back up.
+    let anim = null;
+    function scroll() {
+        const wrap = document.getElementById('wrap'), pre = document.getElementById('code');
+        if (anim) { anim.cancel(); anim = null; }
+        const over = pre.scrollHeight - wrap.clientHeight;
+        if (over <= 0) return;
+        const ms = Math.max(8000, over * 80);
+        anim = pre.animate([
+            { transform: 'translateY(0)', offset: 0 },
+            { transform: 'translateY(0)', offset: 0.2 },
+            { transform: `translateY(${-over}px)`, offset: 0.6 },
+            { transform: `translateY(${-over}px)`, offset: 0.8 },
+            { transform: 'translateY(0)', offset: 1 },
+        ], { duration: ms * 2, iterations: Infinity, easing: 'linear' });
+    }
+
+    let shown = null;
+    function update(job) {
+        const key = job ? [job.status, job.username, job.started_at].join('|') : '';
+        if (key === shown) return;
+        shown = key;
+        const running = !!job && job.status === 'running';
+        document.getElementById('panel').classList.toggle('running', running);
+        document.getElementById('state').textContent = job ? (running ? 'running' : 'last run') : '';
+        document.getElementById('who').textContent = job ? job.username : '';
+        document.getElementById('file').textContent = job ? job.filename : '';
+        if (job) {
+            render(job.code);
+        } else {
+            const pre = document.getElementById('code');
+            pre.replaceChildren();
+            const e = document.createElement('div');
+            e.className = 'empty';
+            e.textContent = 'nothing has run yet';
+            pre.appendChild(e);
+        }
+        requestAnimationFrame(scroll);
+    }
+
+    function poll() {
+        fetch('/api/stream/code').then(r => r.json()).then(d => update(d.job)).catch(() => {});
+    }
+    poll();
+    setInterval(poll, 2000);
+    addEventListener('resize', scroll);
+</script>
+</body>
+</html>

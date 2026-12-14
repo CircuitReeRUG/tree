@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Tree join panel</title>
+    <!-- OBS browser source: QR code + URL. Fills its source size. -->
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { height: 100%; }
+        body {
+            background: transparent;
+            color: #ddd;
+            overflow: hidden;
+            padding: 20px;
+            display: flex;
+            font-family: 'DejaVu Sans Mono', monospace;
+        }
+        .panel {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            padding: 16px;
+            background: rgba(0, 0, 0, 0.8);
+        }
+        body.stack .panel { flex-direction: column; justify-content: center; text-align: center; }
+        .qr { background: #fff; padding: 8px; flex: none; }
+        .qr img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+        .url { font-size: 26px; color: #F6921D; }
+        .sub { margin-top: 8px; font-size: 17px; color: #aaa; }
+    </style>
+</head>
+<body>
+<div class="panel">
+    <div class="qr" id="qr"><img src="{{ url_for('static', filename='qr.png') }}" alt=""></div>
+    <div>
+        <div class="url">tree.cartof.io</div>
+        <div class="sub">write python, run it on this tree</div>
+        <div class="sub" id="queue"></div>
+    </div>
+</div>
+<script>
+    // Tall source (vertical canvas): QR above the text.
+    function layout() {
+        const tall = innerHeight > innerWidth * 0.8;
+        document.body.classList.toggle('stack', tall);
+        const size = tall ? Math.min(innerWidth - 120, innerHeight - 260) : Math.min(innerHeight - 72, innerWidth * 0.4);
+        const qr = document.getElementById('qr');
+        qr.style.width = qr.style.height = Math.max(80, size) + 'px';
+    }
+    function poll() {
+        fetch('/api/stream').then(r => r.json()).then(d => {
+            document.getElementById('queue').textContent = 'queue: ' + d.pending_jobs;
+        }).catch(() => {});
+    }
+    layout();
+    addEventListener('resize', layout);
+    poll();
+    setInterval(poll, 5000);
+</script>
+</body>
+</html>

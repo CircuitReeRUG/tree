@@ -5,130 +5,43 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CircuiTree Stream Overlay</title>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
+        * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            font-family: 'Arial', sans-serif;
+            font-family: 'DejaVu Sans Mono', monospace;
             background: transparent;
-            color: #FFFFFF;
+            color: #ddd;
             overflow: hidden;
         }
-
         .overlay-container {
             padding: 20px;
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 8px;
         }
-
-        .user-display {
-            background: rgba(0, 0, 0, 0.7);
-            border-left: 5px solid #F6921D;
-            padding: 15px 20px;
-            border-radius: 5px;
-            backdrop-filter: blur(10px);
-            animation: slideIn 0.5s ease-out;
+        .user-display, .stats-bar {
+            background: rgba(0, 0, 0, 0.8);
+            padding: 10px 16px;
         }
-
-        @keyframes slideIn {
-            from {
-                transform: translateX(-100%);
-                opacity: 0;
-            }
-            to {
-                transform: translateX(0);
-                opacity: 1;
-            }
-        }
-
-        .user-label {
-            font-size: 14px;
-            color: #F6921D;
-            font-weight: bold;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            margin-bottom: 5px;
-        }
-
-        .user-name {
-            font-size: 24px;
-            font-weight: bold;
-            color: #FFFFFF;
-            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
-        }
-
-        .current-user {
-            border-left-color: #F6921D;
-            animation: pulse 2s ease-in-out infinite;
-        }
-
-        @keyframes pulse {
-            0%, 100% {
-                box-shadow: 0 0 20px rgba(246, 146, 29, 0.3);
-            }
-            50% {
-                box-shadow: 0 0 30px rgba(246, 146, 29, 0.6);
-            }
-        }
-
-        .last-user {
-            border-left-color: #878787;
-            opacity: 0.8;
-        }
-
-        .no-user {
-            font-style: italic;
-            color: #878787;
-        }
-
-        .stats-bar {
-            background: rgba(0, 0, 0, 0.7);
-            border-left: 5px solid #28a745;
-            padding: 12px 20px;
-            border-radius: 5px;
-            backdrop-filter: blur(10px);
-            display: flex;
-            justify-content: space-between;
-            gap: 30px;
-        }
-
-        .stat-item {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-        }
-
-        .stat-item-label {
-            font-size: 10px;
-            color: #BAB9B7;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            margin-bottom: 3px;
-        }
-
-        .stat-item-value {
-            font-size: 20px;
-            font-weight: bold;
-            color: #28a745;
-            text-shadow: 0 0 10px rgba(40, 167, 69, 0.5);
-        }
+        .user-label { font-size: 14px; color: #888; margin-bottom: 4px; }
+        .current-user .user-label { color: #F6921D; }
+        .user-name { font-size: 22px; color: #fff; }
+        .no-user { color: #888; }
+        .stats-bar { display: flex; justify-content: space-between; gap: 24px; }
+        .stat-item-label { font-size: 13px; color: #888; }
+        .stat-item-value { font-size: 20px; color: #fff; }
     </style>
 </head>
 <body>
     <div class="overlay-container">
         <div class="user-display current-user" id="current-display">
-            <div class="user-label">Now Running</div>
+            <div class="user-label">now running</div>
             <div class="user-name" id="current-user">
                 <span class="no-user">Loading...</span>
             </div>
         </div>
 
         <div class="user-display last-user" id="last-display">
-            <div class="user-label">Last Run</div>
+            <div class="user-label">last run</div>
             <div class="user-name" id="last-user">
                 <span class="no-user">Loading...</span>
             </div>
@@ -136,15 +49,15 @@
 
         <div class="stats-bar">
             <div class="stat-item">
-                <div class="stat-item-label">Uptime</div>
+                <div class="stat-item-label">uptime</div>
                 <div class="stat-item-value" id="uptime">--</div>
             </div>
             <div class="stat-item">
-                <div class="stat-item-label">Total Jobs</div>
+                <div class="stat-item-label">jobs run</div>
                 <div class="stat-item-value" id="total-jobs">0</div>
             </div>
             <div class="stat-item">
-                <div class="stat-item-label">In Queue</div>
+                <div class="stat-item-label">in queue</div>
                 <div class="stat-item-value" id="pending-jobs">0</div>
             </div>
         </div>
@@ -161,13 +74,13 @@
                     if (data.current_user) {
                         currentEl.textContent = data.current_user;
                     } else {
-                        currentEl.innerHTML = '<span class="no-user">No job running</span>';
+                        currentEl.innerHTML = '<span class="no-user">nothing</span>';
                     }
 
                     if (data.last_user) {
                         lastEl.textContent = data.last_user;
                     } else {
-                        lastEl.innerHTML = '<span class="no-user">No previous job</span>';
+                        lastEl.innerHTML = '<span class="no-user">-</span>';
                     }
 
                     document.getElementById('uptime').textContent = data.uptime;

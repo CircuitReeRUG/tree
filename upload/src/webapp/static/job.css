@@ -46,6 +46,19 @@
     margin: 0;
 }
 
+#code {
+    font-family: monospace;
+    white-space: pre;
+    color: #d4d4d4;
+    background-color: #1e1e1e;
+    padding: 20px;
+    border: 2px solid #BAB9B7;
+    max-height: 500px;
+    overflow: auto;
+    font-size: 13px;
+    margin: 0 0 30px;
+}
+
 .actions {
     display: flex;
     gap: 10px;

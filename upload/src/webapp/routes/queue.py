@@ -36,6 +36,23 @@ def stream_overlay():
     return render_template('stream_overlay.html')
 
 
+@queue_bp.route('/stream/code')
+def stream_code_overlay():
+    """OBS panel: the code running on the tree right now (or the last run)."""
+    return render_template('stream_code.html')
+
+
+@queue_bp.route('/stream/join')
+def stream_join_overlay():
+    """OBS panel: QR code + how to take part."""
+    return render_template('stream_join.html')
+
+
+@queue_bp.route('/api/stream/code')
+def stream_code_api():
+    return jsonify({'job': store.stream_code()})
+
+
 @queue_bp.route('/stream_mobile')
 def stream_mobile_overlay():
     """Mobile OBS overlay for vertical streams with stats"""

@@ -11,7 +11,8 @@ def job_view(job_hash):
     if job is None:
         abort(404)
     return render_template("job.html", job_hash=job_hash, filename=job["filename"],
-                           username=job["username"], status=job["status"], output=job["output"])
+                           username=job["username"], status=job["status"], output=job["output"],
+                           code=job["code"])
 
 
 @job_bp.route('/api/job/<job_hash>')

@@ -158,6 +158,22 @@ def stream_stats():
     }
 
 
+def stream_code():
+    """For the stream's code panel: the running job, else the last finished one."""
+    with _db() as conn:
+        row = conn.execute(
+            """SELECT username, filename, code, status, started_at, finished_at FROM jobs
+               WHERE status = 'running'
+                  OR id = (SELECT id FROM jobs WHERE status IN ('completed', 'failed') ORDER BY id DESC LIMIT 1)
+               ORDER BY status = 'running' DESC, id DESC LIMIT 1""").fetchone()
+    if row is None:
+        return None
+    job = dict(row)
+    job['timeout'] = JOB_TIMEOUT
+    job['now'] = time.time()
+    return job
+
+
 def device_online():
     with _db() as conn:
         row = conn.execute("SELECT value FROM counters WHERE name = 'device_last_seen'").fetchone()
