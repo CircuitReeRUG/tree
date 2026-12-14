@@ -59,3 +59,12 @@ tr.queue-item.status-running:hover {
 .upload-link:hover {
     background-color: #e07e14;
 }
+.edit-link {
+    color: #F6921D;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+.edit-link:hover {
+    text-decoration: underline;
+}

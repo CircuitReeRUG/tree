@@ -21,6 +21,7 @@
                         <th>Timestamp</th>
                         <th>Username</th>
                         <th>Status</th>
+                        <th></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -29,6 +30,8 @@
                         <td>{{ job.timestamp }}</td>
                         <td>{{ job.username }}</td>
                         <td>{{ job.status }}</td>
+                        <td><a class="edit-link" href="{{ url_for('editor.editor_view', **{'from': job.hash}) }}"
+                               onclick="event.stopPropagation()">Edit</a></td>
                     </tr>
                     {% endfor %}
                 </tbody>

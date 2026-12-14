@@ -83,7 +83,7 @@
                 <input type="hidden" name="editor_code" id="editor_code">
                 <input type="text" name="username" placeholder="Username (optional)" maxlength="32">
                 <button type="submit" class="primary">Run on Tree</button>
-                <span style="color:#858585;font-size:13px">max {{ job_timeout }} s per run · your code is public (queue + livestream)</span>
+                <span style="color:#858585;font-size:13px">max {{ job_timeout }} s per run</span>
             </form>
         </div>
         <div id="message"></div>
@@ -319,8 +319,11 @@ clearLEDs()
 
 `;
 
-        // Load saved code from localStorage or use default
-        const savedCode = localStorage.getItem('editorCode') || defaultCode;
+        // Opened from a job's Edit button: that job's code. Otherwise the
+        // saved draft, or the default.
+        const fromCode = {{ from_code | tojson }};
+        const savedCode = fromCode || localStorage.getItem('editorCode') || defaultCode;
+        if (fromCode) history.replaceState(null, '', location.pathname);  // reload = back to normal
 
         // Create the editor
         editor = monaco.editor.create(document.getElementById('editor'), {

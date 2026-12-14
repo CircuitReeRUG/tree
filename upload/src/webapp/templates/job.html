@@ -32,6 +32,7 @@
     </div>
 
     <div class="actions">
+        <a href="{{ url_for('editor.editor_view', **{'from': job_hash}) }}" class="btn">Edit this code</a>
         <a href="{{ url_for('queue.monitor') }}" class="btn">View Queue</a>
         <a href="{{ url_for('editor.editor_view') }}" class="btn">Write New Code</a>
     </div>
