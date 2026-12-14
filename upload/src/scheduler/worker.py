@@ -10,9 +10,11 @@ import urllib.request
 import resource
 import traceback
 import multiprocessing
+import signal
 
 from idle_animation import start_idle_animation, stop_idle_animation
 from callback import DelayedCallback
+import status_led
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from runner.main import execute_code
@@ -69,6 +71,7 @@ def limit_memory():
 
 def execute_code_wrapper(code, result_queue):
     """Runs in the forked child."""
+    signal.signal(signal.SIGTERM, signal.SIG_DFL)  # terminate() must kill the job outright
     try:
         limit_memory()
         output, ok = execute_code(code)
@@ -131,6 +134,7 @@ def worker_iteration():
     idle_starter.cancel()
     stop_idle_animation()
     print(f"Running: {job['hash']}", flush=True)
+    status_led.set_state(status_led.RUNNING)
 
     try:
         output, ok = run_job(job)
@@ -138,6 +142,7 @@ def worker_iteration():
         output, ok = f"Error: the tree failed to run this job\n\n{traceback.format_exc()}", False
     # Never drop a result: keep retrying until the web app has it.
     until_ok(lambda: api('finish', {'hash': job['hash'], 'output': output, 'ok': ok}), 'reporting result')
+    status_led.set_state(status_led.IDLE)
 
     idle_starter.poke()  # cancelled again at once if the next claim finds work
     return True
@@ -147,9 +152,13 @@ def worker_loop():
     if not DEVICE_TOKEN:
         sys.exit("DEVICE_TOKEN is not set (put it in the .env next to compose.yml)")
     print(f"Tree device starting, web app: {WEB_URL}", flush=True)
+    # docker stop sends SIGTERM: exit cleanly so atexit turns the LED off
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    status_led.start()
     idle_starter.poke()
     until_ok(lambda: api('hello'), 'hello')
     print("Connected, waiting for jobs", flush=True)
+    status_led.set_state(status_led.IDLE)
 
     delay = POLL_SECONDS
     while True:
@@ -158,13 +167,16 @@ def worker_loop():
                 delay = POLL_SECONDS
                 continue  # straight on to the next queued job
             delay = POLL_SECONDS
+            status_led.set_state(status_led.IDLE)
         except ApiError as e:
             # Web app unreachable: keep the idle animation going, back off.
             print(f"poll failed: {e}", flush=True)
+            status_led.set_state(status_led.OFFLINE)
             delay = min(delay * 2, 30)
         except Exception:
             # Never let one bad job kill the worker.
             traceback.print_exc()
+            status_led.set_state(status_led.IDLE)
             idle_starter.poke()
         time.sleep(delay)
 
