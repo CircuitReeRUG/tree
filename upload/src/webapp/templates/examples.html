@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+
+{% block title %}Examples - CircuiTree{% endblock %}
+
+{% block head %}
+<style>
+    .examples-page { max-width: 1000px; margin: 0 auto; padding: 20px; }
+    .examples-page h1 { margin-bottom: 6px; }
+    .examples-page > p { color: #878787; margin-bottom: 24px; }
+    .example { border: 1px solid #BAB9B7; margin-bottom: 20px; }
+    .example-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #BAB9B7; }
+    .example-head h2 { font-size: 18px; margin: 0; }
+    .example-head p { color: #878787; margin: 0; flex: 1; }
+    .example-head a { padding: 8px 18px; background: #F6921D; color: #fff; font-weight: bold; text-decoration: none; white-space: nowrap; }
+    .example-head a:hover { background: #e07e14; }
+    .example pre { margin: 0; padding: 14px 16px; background: #1e1e1e; color: #d4d4d4; font-size: 13px; overflow-x: auto; max-height: 260px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="examples-page">
+    <h1>Examples</h1>
+    <p>Effects to start from. Open one in the editor, change it, run it on the tree.</p>
+    {% for ex in examples %}
+    <div class="example" id="{{ ex.slug }}">
+        <div class="example-head">
+            <h2>{{ ex.title }}</h2>
+            <p>{{ ex.desc }}</p>
+            <a href="{{ url_for('editor.editor_view', example=ex.slug) }}">Open in editor</a>
+        </div>
+        <pre>{{ ex.code }}</pre>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
