@@ -10,7 +10,7 @@ def hue(h):
 for frame in range(900):  # 30 s at 30 fps
     leds = []
     for i in range(n):
-        r, g, b = hue(i / n + frame / 150)
+        r, g, b = hue(i / n + frame / 450)
         leds.append((r, g, b, 100))
     setLEDs(leds)
-    sleep(1 / 30)
+    sleep(0.015)  # drawing takes ~18 ms on the Pi, so ~30 fps total

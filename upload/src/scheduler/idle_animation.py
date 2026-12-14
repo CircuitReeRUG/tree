@@ -41,14 +41,14 @@ class Wave:
         self.color = random.choice([(80, 50, 200), (20, 120, 200), (200, 40, 120)])
 
     def frame(self, t, dt):
-        return [scale(self.color, math.sin(i / self.n * 4 * math.pi + t * 3) * 0.5 + 0.5)
+        return [scale(self.color, math.sin(i / self.n * 4 * math.pi + t * 1.2) * 0.5 + 0.5)
                 for i in range(self.n)]
 
 
 class Rainbow:
     def __init__(self, n):
         self.n = n
-        self.speed = random.choice([-1, 1]) * random.uniform(0.1, 0.3)
+        self.speed = random.choice([-1, 1]) * random.uniform(0.04, 0.12)
         self.stretch = random.choice([0.5, 1, 2])
 
     def frame(self, t, dt):
@@ -63,8 +63,8 @@ class Twinkle:
         self.base = random.choice([(255, 140, 40), (255, 200, 120), (120, 160, 255)])
 
     def frame(self, t, dt):
-        decay = math.exp(-dt * 3)
-        for _ in range(random.randint(0, 3)):
+        decay = math.exp(-dt * 1.5)
+        for _ in range(random.randint(0, 1)):
             self.level[random.randrange(self.n)] = 1.0
         out = []
         for i in range(self.n):
@@ -80,9 +80,9 @@ class Confetti:
         self.px = [(0.0, 0.0, 0.0)] * n
 
     def frame(self, t, dt):
-        decay = math.exp(-dt * 2.5)
+        decay = math.exp(-dt * 1.2)
         self.px = [scale(c, decay) for c in self.px]
-        for _ in range(random.randint(0, 2)):
+        if random.random() < 0.4:
             i = random.randrange(self.n)
             self.px[i] = hsv(random.random())
         return self.px
@@ -92,12 +92,12 @@ class Comets:
     """A few coloured comets with fading tails, at different speeds."""
     def __init__(self, n):
         self.n = n
-        self.comets = [[random.uniform(0, n), random.choice([-1, 1]) * random.uniform(8, 30), hsv(random.random())]
+        self.comets = [[random.uniform(0, n), random.choice([-1, 1]) * random.uniform(3, 10), hsv(random.random())]
                        for _ in range(random.randint(2, 4))]
         self.px = [(0.0, 0.0, 0.0)] * n
 
     def frame(self, t, dt):
-        decay = math.exp(-dt * 6)
+        decay = math.exp(-dt * 3.5)
         self.px = [scale(c, decay) for c in self.px]
         for c in self.comets:
             c[0] = (c[0] + c[1] * dt) % self.n
@@ -111,7 +111,7 @@ class CandyCane:
     def __init__(self, n):
         self.n = n
         self.width = random.choice([3, 5, 8])
-        self.speed = random.choice([-1, 1]) * random.uniform(4, 12)
+        self.speed = random.choice([-1, 1]) * random.uniform(1.5, 4)
         self.colors = random.choice([[(255, 0, 0), (255, 255, 255)],
                                      [(255, 0, 0), (0, 160, 0)],
                                      [(255, 0, 0), (0, 160, 0), (255, 255, 255)]])
@@ -157,7 +157,7 @@ class Breathe:
     """The whole tree slowly breathing, a new colour every breath."""
     def __init__(self, n):
         self.n = n
-        self.period = random.uniform(3, 5)
+        self.period = random.uniform(5, 7)
         self.hue = random.random()
         self.cycle = 0
 
@@ -175,11 +175,11 @@ class Scanner:
     def __init__(self, n):
         self.n = n
         self.color = random.choice([(255, 0, 0), (0, 255, 80), (255, 0, 200), (0, 120, 255)])
-        self.speed = random.uniform(0.4, 0.8)  # sweeps per second
+        self.speed = random.uniform(0.15, 0.3)  # sweeps per second
         self.px = [(0.0, 0.0, 0.0)] * n
 
     def frame(self, t, dt):
-        decay = math.exp(-dt * 8)
+        decay = math.exp(-dt * 4)
         self.px = [scale(c, decay) for c in self.px]
         phase = (t * self.speed) % 2
         pos = phase if phase < 1 else 2 - phase
@@ -191,7 +191,7 @@ class Wipe:
     """Colour wipes: fill the strip one LED at a time, then the next colour."""
     def __init__(self, n):
         self.n = n
-        self.speed = random.uniform(25, 50)  # LEDs per second
+        self.speed = random.uniform(10, 20)  # LEDs per second
         self.colors = [hsv(random.random()) for _ in range(6)]
 
     def frame(self, t, dt):

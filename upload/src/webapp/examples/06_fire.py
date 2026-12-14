@@ -30,4 +30,4 @@ for frame in range(900):
         r, g, b = flame(h)
         leds.append((r, g, b, 100))
     setLEDs(leds)
-    sleep(1 / 30)
+    sleep(0.02)
