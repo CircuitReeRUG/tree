@@ -1,4 +1,9 @@
 RestrictedPython
 adafruit-circuitpython-neopixel==6.3.11
 rpi-ws281x==5.0.0
-RPi.GPIO
+RPi.GPIO==0.7.1
+# Pinned: Blinka 10.x needs the gpiod platform library and crashes on import
+# in this image. These are the versions the tree last ran fine with.
+Adafruit-Blinka==8.68.0
+Adafruit-PlatformDetect==3.85.0
+adafruit-circuitpython-pixelbuf==2.0.10
